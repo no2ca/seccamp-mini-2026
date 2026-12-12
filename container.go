@@ -12,8 +12,12 @@ import (
 func run(opts options) (int, error) {
 	cmd := exec.Command("/proc/self/exe", append([]string{"child"}, os.Args[2:]...)...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	// pid namespace の隔離
 	flags := uintptr(syscall.CLONE_NEWPID)
+	// uts namespace の隔離
 	flags |= syscall.CLONE_NEWUTS
+	// mount namespace の隔離
+	flags |= syscall.CLONE_NEWNS
 	cmd.SysProcAttr = &syscall.SysProcAttr{Cloneflags: flags}
 	return exitCode(cmd.Run())
 }
@@ -24,6 +28,12 @@ func child(opts options) error {
 	if opts.hostname != "" {
 		if err := syscall.Sethostname([]byte(opts.hostname)); err != nil {
 			return fmt.Errorf("set hostname: %w", err)
+		}
+	}
+
+	if opts.rootfs != "" {
+		if err := setupRootfs(opts.rootfs); err != nil {
+			return err
 		}
 	}
 
